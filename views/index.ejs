@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home</title>
+    <style>
+        * {
+            padding: 0;
+            margin: 0;
+            box-sizing: border-box;
+        }
+        html {
+            font-size: 62.5%;
+        }
+        body {
+            font-size: 1.6rem;
+            background-color: grey;
+            color: white;
+        }
+        #cat {
+            display: inline;
+        }
+        button {
+            background: black;
+            color: white;
+            padding: .8rem;
+        }
+        #search {
+            padding-left: 1rem;
+        }
+        .products {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            /* padding-bottom: 1rem; */
+        }
+        .products > * {
+            text-align: center;
+        }
+        .img {
+            width: 200px;
+            height: 200px;
+        }
+        img {
+            max-width: 100%;
+            display: block;
+            object-fit: cover;
+            height: 100%;
+            aspect-ratio: 1;
+        }
+        .product {
+            display: grid;
+            place-content: center;
+        }
+        .sort > p {
+            display: inline;
+        }
+        .err {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%,-50%);
+        }
+    </style>
+</head>
+<body>
+    <div>
+        <div class="search">
+            <span>Search:</span>
+            <input type="text" placeholder="find product..." id="search" autocomplete="off" name="search"/>
+        </div>
+        <div class="filters">
+            <div class="category">
+                <p id="cat">Category:</p>
+                <select name="cat" class="cat">
+                    <option value="category" disabled selected>category</option>
+                    <option value="all" hidden>all</option>
+                    <option value="clothing">clothing</option>
+                    <option value="aroma">aroma</option>
+                    <option value="hair">hair</option>
+                    <option value="electronics">electronics</option>
+                </select>   
+            </div>
+            <div class="sort">
+                <p id="sort">Sort:</p>
+                <select name="sort" class="sort">
+                    <option value="sort-by" disabled selected>sort by</option>
+                    <option value="a-z">A-Z</option>
+                    <option value="z-a">Z-A</option>
+                    <option value="lowp">price (lowest to highest)</option>
+                    <option value="highp">price (highest to lowest)</option>
+                </select>
+            </div>
+        </div>
+        <div class="products">
+            <% products.map((u, idx) => { %>
+                <div class="product">
+                    <div class="img">
+                        <img src=<%- u.product_image %>>
+                    </div>
+                    <h3><%- u.product_name %></h3>
+                    <p>$<%- u.product_price %></p>
+                    <button class="add">Add-To-Cart</button>
+                </div>
+            <% }) %>
+        </div>
+    </div>
+    <script>
+        const { log, error } = console;
+
+       const products = document.querySelector(".products");
+       const inputSearch = document.querySelector("#search");
+       const catSearch = document.querySelector(".cat");
+       const sortSearch = document.querySelector(".sort");
+       let options = [...document.querySelectorAll(".cat > *")];
+
+       let count = 1;
+       let limit = 2;
+
+
+        let query = { q: "", cat: "", sort: ""};
+
+       
+    
+        let catS, sortS, searchS;
+        catSearch.addEventListener("change", E => {
+            catS= E.target.value;
+            filters(searchS,catS,sortS);
+            options[1].hidden = false;
+            count = 1;
+        })
+        
+
+        
+        sortSearch.addEventListener("change", E => {
+            sortS = E.target.value;
+            filters(searchS,catS,sortS);
+            count=1;
+            // options[1].hidden = false;
+        })
+    
+        
+
+       inputSearch.addEventListener("keyup", E => {
+            searchS = E.target.value;
+            filters (searchS, catS, sortS);
+            count = 1;
+       })
+
+
+    //    async function Products () {
+        
+    //    }
+
+       async function filters (q, cat, sort, page, limit) {
+        let url = new URL("/search", "http://localhost:8080");
+
+        if (q) {
+            url.searchParams.set("q", q);
+        }
+        if (cat) {
+            url.searchParams.set("cat",cat);
+        } 
+        if (sort) {
+            url.searchParams.set("sort", sort);
+        }
+        // log (url)
+        if (page && limit) {
+            url.searchParams.set("page", page);
+            url.searchParams.set("limit", limit);
+        }
+
+        let res = await fetch (url.href, { method: "GET", headers: { "Content-Type": "application/json" }});
+
+
+        
+        res = await res.json();
+        res = res[0].posts;
+        
+        // log (res);
+        
+        if (!page && !limit) {
+            if (res.length > 0) {
+                products.innerHTML = "";
+
+                res = res.map((u, idx) => {
+                let product = document.createElement("div");
+                product.className = "product";
+
+                let image = document.createElement("div");
+                image.className = "img";
+
+
+
+                    let product_image = document.createElement("img");
+                    product_image.className = "product_image";
+                    product_image.src = u.product_image;
+
+
+                    image.append(product_image);
+
+                let product_name = document.createElement("div");
+                product_name.className="product_name";
+                product_name.textContent = u.product_name;
+
+
+                let product_price=document.createElement("div");
+                product_price.className="product_price";
+                product_price.textContent=`$${u.product_price}`;
+
+                let product_button = document.createElement("button");
+                let span_btn = document.createElement("span");
+                span_btn.textContent="Add To Cart";
+                product_button.append(span_btn);
+
+                product.append(image,product_name,product_price,product_button);
+
+                products.append(product)
+                })
+            } else {
+                products.innerHTML = "";
+                let err = document.createElement("div");
+                err.className="err"
+                err.textContent = res.error;
+                products.append(err);
+            }
+        }
+        else {
+             res = res.map((u, idx) => {
+                let product = document.createElement("div");
+                product.className = "product";
+
+                let image = document.createElement("div");
+                image.className = "img";
+
+
+
+                    let product_image = document.createElement("img");
+                    product_image.className = "product_image";
+                    product_image.src = u.product_image;
+
+
+                    image.append(product_image);
+
+                let product_name = document.createElement("div");
+                product_name.className="product_name";
+                product_name.textContent = u.product_name;
+
+
+                let product_price=document.createElement("div");
+                product_price.className="product_price";
+                product_price.textContent=`$${u.product_price}`;
+
+                let product_button = document.createElement("button");
+                let span_btn = document.createElement("span");
+                span_btn.textContent="Add To Cart";
+                product_button.append(span_btn);
+
+                product.append(image,product_name,product_price,product_button);
+
+                products.append(product)
+                })
+            // products.innerHTML = "";
+        }
+       }
+
+
+
+
+   
+    //    let scrollObserver = new IntersectionObserver((entries,observer) => {
+    //         if (entries[0].isIntersecting) {
+    //             bottomTouch++;
+            
+
+    //             filters(searchS, catS,sortS,bottomTouch, 4);
+
+    //             bottomTouch = 2;
+
+    //             log(bottomTouch)
+    //         }
+    //    }, { root: null, threshold:1.0});
+
+    //    scrollObserver.observe(products);
+
+  
+
+    let isResizing = false;
+    let timeout;
+    window.addEventListener("resize", () => {
+        isResizing=true;
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+            isResizing = false;
+        },200);
+    })
+
+    let isLoading = false;
+    
+
+       window.addEventListener("scroll",(E) =>{
+        if (isResizing) return;
+        if (isLoading) return;
+        if (products.children.length >= 12) return;
+        
+        const { scrollTop, scrollHeight, clientHeight} = document.documentElement;
+        if (scrollTop + clientHeight >= scrollHeight-1000) {
+            count+=1;
+            log (true);
+            isLoading = true;
+            setTimeout(() => {
+                filters(searchS, catS, sortS, count, limit);
+                loadingState(products)
+                isLoading = false;
+            }, 1000)
+
+
+        }
+       })
+
+
+       function loadingCb (cb) {
+            return (...args) => {
+                cb(...args);
+            }
+       } 
+
+       let loadingState = loadingCb((products) => {
+        let loadDoc = document.createElement("div");
+        loadDoc.classList.add("loadbar");
+        loadDoc.innerHTML = "Load more...";
+        loadDoc.style.padding = "20px";
+
+        products.insertAdjacentElement("beforeend", loadDoc)
+
+        setTimeout(() => { loadDoc.remove(); }, 600);
+       })
+
+    
+    
+
+    </script>
+</body>
+</html>
